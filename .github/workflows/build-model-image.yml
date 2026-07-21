@@ -29,16 +29,17 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install huggingface-hub (provides hf CLI)
+      - name: Install huggingface-hub
         run: pip install huggingface-hub
 
-      - name: Download model using hf CLI
+      - name: Download model using Python script
+        env:
+          HF_ENDPOINT: https://hf-mirror.com
+          MODEL_REPO: ${{ github.event.inputs.model_repo || 'philbert440/Qwen3.6-27B-Uncensored-Aggressive-W4A16-AWQ' }}
+          MODEL_DIR: models/${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}
         run: |
-          export HF_ENDPOINT=https://hf-mirror.com
-          mkdir -p models/${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}
-          hf download ${{ github.event.inputs.model_repo || 'philbert440/Qwen3.6-27B-Uncensored-Aggressive-W4A16-AWQ' }} \
-            --local-dir models/${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }} \
-            --no-dry-run
+          mkdir -p $MODEL_DIR
+          python scripts/download_model.py "$MODEL_REPO" "$MODEL_DIR"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
