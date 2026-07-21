@@ -1,0 +1,109 @@
+name: ai-voice-companion
+
+services:
+  vllm:
+    image: vllm/vllm-openai:latest # 最新版本
+    container_name: vllm_backend
+    restart: unless-stopped
+    ipc: host
+    ports:
+      - "8000:8000"
+    volumes:
+      - /data/ai-server/models:/models:ro
+      - /data/ai-server/logs/vllm:/var/log/vllm:rw
+    command:
+      - --model
+      - /models/qwen3.6-27b-aggressive-awq
+      - --served-model-name
+      - qwen3.6-27b-aggressive-awq
+      - --max-model-len
+      - "8192"
+      - --gpu-memory-utilization
+      - "0.75"
+      - --quantization
+      - awq
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --disable-model-parallel
+      - --trust-remote-code
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities:
+                - gpu
+    environment:
+      - CUDA_VISIBLE_DEVICES=0
+      - VLLM_WORKER_TIMEOUT=120
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/v1/models"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+
+  sillytavern:
+    image: ghcr.io/sillytavern/sillytavern:latest
+    container_name: sillytavern_ui
+    restart: unless-stopped
+    ports:
+      - "8080:8000"
+    volumes:
+      - /data/ai-server/sillytavern:/home/node/app/data
+      - /data/ai-server/logs/sillytavern:/home/node/app/logs:rw
+    depends_on:
+      vllm:
+        condition: service_healthy
+      alltalk:
+        condition: service_started
+    environment:
+      - NODE_ENV=production
+      - PORT=8000
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  alltalk:
+    image: erew123/alltalk_tts:latest-xtts
+    container_name: alltalk_tts
+    restart: unless-stopped
+    ports:
+      - "7851:7851"
+      - "7852:7852"
+    volumes:
+      - /data/ai-server/alltalk/voices:/home/alltalk/voices
+      - /data/ai-server/alltalk/outputs:/home/alltalk/outputs
+      - /data/ai-server/alltalk/models:/home/alltalk/models
+      - /data/ai-server/logs/alltalk:/home/alltalk/logs:rw
+    environment:
+      - ALLTALK_GRADIO_INTERFACE=true
+      - ALLTALK_LAUNCH_GRADIO=true
+      - ALLTALK_PORT=7851
+      - ALLTALK_GRADIO_PORT=7852
+      - ALLTALK_HOST=0.0.0.0
+      - CUDA_VISIBLE_DEVICES=0
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities:
+                - gpu
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7851/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+networks:
+  default:
+    name: ai-voice-companion-network

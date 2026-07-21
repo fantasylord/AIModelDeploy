@@ -1,0 +1,68 @@
+name: Build Model Image and Push to ACR
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "models/**"
+      - "scripts/05_build_model_image.sh"
+  workflow_dispatch:
+    inputs:
+      model_repo:
+        description: "HuggingFace 模型仓库"
+        required: true
+        default: "philbert440/Qwen3.6-27B-Uncensored-Aggressive-W4A16-AWQ"
+      model_dir:
+        description: "模型目录名"
+        required: true
+        default: "qwen3.6-27b-aggressive-awq"
+
+jobs:
+  build-model:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install huggingface-hub (provides hf CLI)
+        run: pip install huggingface-hub
+
+      - name: Download model using hf CLI
+        run: |
+          export HF_ENDPOINT=https://hf-mirror.com
+          mkdir -p models/${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}
+          hf download ${{ github.event.inputs.model_repo || 'philbert440/Qwen3.6-27B-Uncensored-Aggressive-W4A16-AWQ' }} \
+            --local-dir models/${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }} \
+            --local-dir-use-symlinks False
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Alibaba Cloud ACR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ secrets.ACR_REGISTRY }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
+
+      - name: Build and push model image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: Dockerfile.model
+          push: true
+          tags: |
+            ${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/model-${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}:latest
+            ${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/model-${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}:${{ github.sha }}
+          build-args: |
+            MODEL_DIR=models/${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}
+
+      - name: Print image info
+        run: |
+          echo "模型镜像构建完成："
+          echo "${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/model-${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}:latest"
