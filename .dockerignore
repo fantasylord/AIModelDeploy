@@ -1,0 +1,15 @@
+.git/
+**/.git/
+.gitignore
+.gitattributes
+README.md
+*.md
+.github/
+doc/
+scripts/
+Dockerfile
+Dockerfile.model
+deploy/
+.vscode/
+*.ps1
+*.sh

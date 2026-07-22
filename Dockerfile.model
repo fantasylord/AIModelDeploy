@@ -2,8 +2,8 @@ FROM debian:bookworm-slim
 
 ARG MODEL_DIR=models/qwen3.6-27b-aggressive-awq
 
-COPY ${MODEL_DIR} /models/qwen3.6-27b-aggressive-awq
-
 RUN mkdir -p /models
+
+COPY ${MODEL_DIR}/ /models/qwen3.6-27b-aggressive-awq/
 
 WORKDIR /models
