@@ -21,25 +21,18 @@ jobs:
   build-model:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
+      - name: Checkout code (with LFS)
         uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          lfs: true
 
-      - name: Install huggingface-hub
-        run: pip install huggingface-hub
-
-      - name: Download model using Python script
-        env:
-          HF_ENDPOINT: https://hf-mirror.com
-          MODEL_REPO: ${{ github.event.inputs.model_repo || 'philbert440/Qwen3.6-27B-Uncensored-Aggressive-W4A16-AWQ' }}
-          MODEL_DIR: models/${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}
+      - name: Verify model files
         run: |
-          mkdir -p $MODEL_DIR
-          python scripts/download_model.py "$MODEL_REPO" "$MODEL_DIR"
+          MODEL_DIR="models/${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}"
+          echo "检查模型目录: $MODEL_DIR"
+          ls -la "$MODEL_DIR/" || { echo "模型目录不存在，请先提交模型文件到仓库"; exit 1; }
+          echo "模型文件大小:"
+          du -sh "$MODEL_DIR"/*
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
