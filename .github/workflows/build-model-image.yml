@@ -29,7 +29,6 @@ jobs:
         with:
           repository: fantasylord/Qwen36
           token: ${{ secrets.GITHUB_TOKEN }}
-          lfs: true
           path: models/qwen3.6-27b-aggressive-awq
 
       - name: Verify model files
