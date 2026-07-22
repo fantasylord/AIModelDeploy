@@ -21,16 +21,22 @@ jobs:
   build-model:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code (with LFS)
+      - name: Checkout AIModelDeploy
+        uses: actions/checkout@v4
+
+      - name: Checkout Qwen36 model repo
         uses: actions/checkout@v4
         with:
+          repository: fantasylord/Qwen36
+          token: ${{ secrets.GITHUB_TOKEN }}
           lfs: true
+          path: models/qwen3.6-27b-aggressive-awq
 
       - name: Verify model files
         run: |
-          MODEL_DIR="models/${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}"
+          MODEL_DIR="models/qwen3.6-27b-aggressive-awq"
           echo "检查模型目录: $MODEL_DIR"
-          ls -la "$MODEL_DIR/" || { echo "模型目录不存在，请先提交模型文件到仓库"; exit 1; }
+          ls -la "$MODEL_DIR/"
           echo "模型文件大小:"
           du -sh "$MODEL_DIR"/*
 
