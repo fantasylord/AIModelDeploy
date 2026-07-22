@@ -24,16 +24,33 @@ jobs:
       - name: Checkout AIModelDeploy
         uses: actions/checkout@v4
 
-      - name: Checkout Qwen36 model repo
-        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          repository: fantasylord/Qwen36
-          token: ${{ secrets.GITHUB_TOKEN }}
-          path: models/qwen3.6-27b-aggressive-awq
+          python-version: "3.12"
+
+      - name: Install huggingface-hub
+        run: pip install huggingface-hub
+
+      - name: Download model from HuggingFace
+        env:
+          MODEL_REPO: ${{ github.event.inputs.model_repo || 'philbert440/Qwen3.6-27B-Uncensored-Aggressive-W4A16-AWQ' }}
+          MODEL_DIR: models/${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}
+        run: |
+          mkdir -p $MODEL_DIR
+          python -c "
+          from huggingface_hub import snapshot_download
+          import os
+          repo_id = os.environ['MODEL_REPO']
+          local_dir = os.environ['MODEL_DIR']
+          print(f'Downloading {repo_id} to {local_dir}...')
+          snapshot_download(repo_id=repo_id, local_dir=local_dir, local_dir_use_symlinks=False)
+          print('Download complete!')
+          "
 
       - name: Verify model files
         run: |
-          MODEL_DIR="models/qwen3.6-27b-aggressive-awq"
+          MODEL_DIR="models/${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}"
           echo "检查模型目录: $MODEL_DIR"
           ls -la "$MODEL_DIR/"
           echo "模型文件大小:"

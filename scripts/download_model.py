@@ -9,9 +9,12 @@ if len(sys.argv) < 3:
 repo_id = sys.argv[1]
 local_dir = sys.argv[2]
 
-os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
+# Only use mirror if HF_ENDPOINT is not already set (e.g., in CI environments)
+if not os.environ.get("HF_ENDPOINT"):
+    os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
 
 print(f"Downloading {repo_id} to {local_dir}...")
+print(f"HF_ENDPOINT: {os.environ['HF_ENDPOINT']}")
 
 snapshot_download(
     repo_id=repo_id,
