@@ -1,9 +1,18 @@
 FROM debian:bookworm-slim
 
-ARG MODEL_DIR=models/qwen3.6-27b-aggressive-awq
+# 设置模型挂载路径，保持一致性
+ENV MODEL_PATH=/models/model
 
+# 创建模型目录
 RUN mkdir -p /models
 
-COPY ${MODEL_DIR}/ /models/qwen3.6-27b-aggressive-awq/
+# 接收构建参数，支持任意模型路径传入
+ARG MODEL_DIR=models/qwen3.6-27b-aggressive-awq
 
+# 将本地模型文件完整复制到镜像中，不作任何修改
+COPY ${MODEL_DIR}/ /models/model/
+
+# 工作目录设为模型根目录，便于后续挂载或脚本引用
 WORKDIR /models
+
+# 不安装 Python、不暴露端口、不启动服务，仅做文件存储
