@@ -1,4 +1,4 @@
-name: Build Model Image and Push to ACR
+name: Build and Push Any Model Image to ACR
 
 on:
   push:
@@ -6,55 +6,69 @@ on:
     paths:
       - "models/**"
       - "scripts/05_build_model_image.sh"
+      - "Dockerfile.model"
   workflow_dispatch:
     inputs:
-      model_repo:
-        description: "HuggingFace 模型仓库"
+      hf_repo:
+        description: "Hugging Face 模型仓库 ID（如：meta-llama/Llama-3-8B）"
         required: true
-        default: "philbert440/Qwen3.6-27B-Uncensored-Aggressive-W4A16-AWQ"
+        default: "meta-llama/Llama-3-8B"
       model_dir:
-        description: "模型目录名"
+        description: "本地模型存储目录名（建议使用简洁命名，如：llama3-8b）"
         required: true
-        default: "qwen3.6-27b-aggressive-awq"
+        default: "llama3-8b"
+      dockerfile_path:
+        description: "Dockerfile 路径（默认为 Dockerfile.model）"
+        required: false
+        default: "Dockerfile.model"
+      namespace:
+        description: "ACR 命名空间（如：ai-models）"
+        required: true
+        default: "ai-models"
 
 jobs:
   build-model:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout AIModelDeploy
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Install huggingface-hub
+      - name: Install Hugging Face Hub
         run: pip install huggingface-hub
 
-      - name: Download model from HuggingFace
+      - name: Download model from Hugging Face
         env:
-          MODEL_REPO: ${{ github.event.inputs.model_repo || 'philbert440/Qwen3.6-27B-Uncensored-Aggressive-W4A16-AWQ' }}
-          MODEL_DIR: models/${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}
+          HF_REPO: ${{ github.event.inputs.hf_repo }}
+          MODEL_DIR: models/${{ github.event.inputs.model_dir }}
         run: |
           mkdir -p $MODEL_DIR
           python -c "
           from huggingface_hub import snapshot_download
           import os
-          repo_id = os.environ['MODEL_REPO']
+          repo_id = os.environ['HF_REPO']
           local_dir = os.environ['MODEL_DIR']
           print(f'Downloading {repo_id} to {local_dir}...')
-          snapshot_download(repo_id=repo_id, local_dir=local_dir, local_dir_use_symlinks=False)
+          snapshot_download(
+              repo_id=repo_id,
+              local_dir=local_dir,
+              local_dir_use_symlinks=False,
+              ignore_patterns=['*.bin', '*.safetensors']  # 可选：过滤大文件
+          )
           print('Download complete!')
           "
 
       - name: Verify model files
         run: |
-          MODEL_DIR="models/${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}"
-          echo "检查模型目录: $MODEL_DIR"
+          MODEL_DIR="models/${{ github.event.inputs.model_dir }}"
+          echo "✅ 检查模型目录: $MODEL_DIR"
           ls -la "$MODEL_DIR/"
-          echo "模型文件大小:"
-          du -sh "$MODEL_DIR"/*
+          echo "📊 模型文件总大小:"
+          du -sh "$MODEL_DIR"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -70,15 +84,16 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
-          file: Dockerfile.model
+          file: ${{ github.event.inputs.dockerfile_path }}
           push: true
           tags: |
-            ${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/model-${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}:latest
-            ${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/model-${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}:${{ github.sha }}
+            ${{ secrets.ACR_REGISTRY }}/${{ github.event.inputs.namespace }}/model-${{ github.event.inputs.model_dir }}:latest
+            ${{ secrets.ACR_REGISTRY }}/${{ github.event.inputs.namespace }}/model-${{ github.event.inputs.model_dir }}:${{ github.sha }}
           build-args: |
-            MODEL_DIR=models/${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}
+            MODEL_DIR=models/${{ github.event.inputs.model_dir }}
 
-      - name: Print image info
+      - name: Print image summary
         run: |
-          echo "模型镜像构建完成："
-          echo "${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/model-${{ github.event.inputs.model_dir || 'qwen3.6-27b-aggressive-awq' }}:latest"
+          echo "🎉 镜像构建并推送成功！"
+          echo "镜像标签（latest）: ${{ secrets.ACR_REGISTRY }}/${{ github.event.inputs.namespace }}/model-${{ github.event.inputs.model_dir }}:latest"
+          echo "镜像标签（commit）: ${{ secrets.ACR_REGISTRY }}/${{ github.event.inputs.namespace }}/model-${{ github.event.inputs.model_dir }}:${{ github.sha }}"
